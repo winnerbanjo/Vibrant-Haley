@@ -26,6 +26,13 @@ export type NileStore = {
   contact?: { email?: string; phone?: string; website?: string; address?: string; city?: string; state?: string; country?: string };
   socials?: { instagram?: string; whatsappPhone?: string; whatsappLink?: string };
   currency?: { base?: string; legacy?: string };
-  settings?: { storeFrontActive?: boolean; storeNotice?: string; shipping?: { feeActive?: boolean; freeShippingThreshold?: number } };
-  paymentMethods?: { connectedGateways?: Array<{ provider?: string; environment?: string }>; preferredGatewayProvider?: string };
+  settings?: { storeFrontActive?: boolean; storeNotice?: string; shipping?: { feeActive?: boolean; freeShippingThreshold?: number; mode?: string | null; zones?: unknown[] } };
+  paymentMethods?: {
+    connectedGateways?: Array<{ provider?: string; environment?: string }>;
+    preferredGatewayProvider?: string;
+    bankTransfer?: boolean;
+    creditCard?: boolean;
+    paymentOnDelivery?: boolean;
+    payable?: { card?: boolean; bankTransfer?: boolean; cashOnDelivery?: boolean; [method: string]: boolean | undefined };
+  };
 };

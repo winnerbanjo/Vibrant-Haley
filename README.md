@@ -13,7 +13,7 @@ NEXT_PUBLIC_EXPECTED_STORE=vibranthaleyskincare
 NEXT_PUBLIC_SITE_URL=http://localhost:3002
 ```
 
-`NILE_API_KEY` is read on the server and is preferred. `NEXT_PUBLIC_NILE_API_KEY` remains supported for compatibility, though a server-only variable is recommended. Never commit `.env.local`. The existing local configuration currently has blank key values, so no live Nile response has been verified in this workspace. The app does not substitute mock products.
+`NILE_API_KEY` is read on the server and is preferred. `NEXT_PUBLIC_NILE_API_KEY` remains supported for compatibility, though a server-only variable is recommended. Never commit `.env.local`. The local key is configured and gitignored. Nile returned an active Vibrant Haley Skincare store with NGN currency, six products and six categories. All 14 image URLs responded successfully. The app does not substitute mock products.
 
 ## Included
 
@@ -23,7 +23,7 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3002
 - Persistent anonymous bag state, wishlist, product variants, dynamic metadata, product structured data, sitemap, robots rules, loading, error, and not-found states
 - Editable, unpublished merchant policy prompts in `MERCHANT_POLICY_TEMPLATES.md`
 
-The checkout page intentionally routes customers to WhatsApp while delivery zones and fee rules remain unverified. It does not create incomplete orders or infer payment success. Account OTP and Nile cart calls are implemented but require the merchant key and live account configuration to validate.
+The checkout page intentionally routes customers to WhatsApp because Nile currently reports zero delivery zones and shipping fees disabled. The store marks bank transfer and cash on delivery available but has no connected online gateway. The storefront does not create incomplete orders or infer payment success. Account OTP and cart routes are implemented but live customer-account and cart mutations remain untested.
 
 ## Checks
 

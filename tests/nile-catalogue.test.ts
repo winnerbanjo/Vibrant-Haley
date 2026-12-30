@@ -32,6 +32,7 @@ describe("Nile catalogue normalization", () => {
 
   it("marks unavailable inventory and excludes products without identity", () => {
     expect(normalizeProduct({ uuid: "soap", name: "Soap", stock: 0 }).available).toBe(false);
+    expect(normalizeProduct({ uuid: "serum", name: "Serum", inStock: false, productStatus: "AVAILABLE" }).available).toBe(false);
     expect(normalizeProduct({ name: "Missing UUID" }).id).toBe("");
   });
 });

@@ -2,26 +2,30 @@
 
 ## Automated checks
 
-The latest local run used controlled fixtures and did not contact Nile or send customer messages.
-
-- ESLint: passed with no warnings
+- ESLint: passed
 - TypeScript: passed
-- Vitest 4.1.12: passed, 5 tests across 2 files
-- Next.js production build: passed
-- `npm audit --audit-level=high`: passed with 0 reported vulnerabilities
-- `http://localhost:3002/`: returned HTTP 200
+- Vitest: 5 controlled tests pass across catalogue normalization and proxy behavior
+- Production build with the live key configured: passed
+- `npm audit --audit-level=high`: 0 vulnerabilities
+- Local preview: HTTP 200
 - `.env.local`: confirmed gitignored
 
-## Coverage
+Unit and proxy tests use fixtures and do not contact Nile, mutate carts, send OTPs, or make orders/payments.
 
-Unit fixtures cover product identity, discounted price, image gallery, category, variant attribute, unavailable inventory, and expected-store identity. Nile catalogue pagination and response wrappers are implemented but need live/fixture integration coverage beyond the initial unit suite.
+## Live read-only checks
 
-## Manual and live checks
+- Nile `GET /status`, `GET /store`, paginated product catalogue, and categories all returned HTTP 200.
+- Store identity matched Vibrant Haley Skincare, store was active, and currency was NGN.
+- 6 products and 6 categories were retrieved. All 6 products were marked published and in stock by Nile, with no variants returned.
+- 14 distinct product image URLs responded with HTTP 200. Product detail page rendered the live description, category, price, and gallery.
+- Local proxy returned HTTP 200 for status, store, products, and categories.
+- Homepage and product detail were checked in the browser. Desktop and mobile screenshots were captured in the preview review.
 
-- Route rendering and responsive browser review: homepage was visibly reviewed at 320 px, 390 px, and 1440 px in this session. Earlier project review covered widths from 320 px to 1920 px. The dev badge was disabled after that review.
-- Live GET `/store`, complete product/category retrieval, image loading, stock, cart, account OTP, checkout, payment, and order verification: blocked because the existing `.env.local` key fields are blank.
-- Shipping configuration and available delivery/pickup options: unverified. Checkout intentionally does not submit an order or estimate shipping.
-- Failed payment and expired cart handling: proxy errors are surfaced to the UI, but merchant-specific response behavior has not been verified.
-- No OTP, order, payment, transfer proof, or other live financial/customer action was initiated.
+## Merchant-dependent flows not exercised
 
-Do not interpret unrun or merchant-dependent flows as passed.
+- Shipping is disabled and Nile returns zero delivery zones. Checkout remains WhatsApp-assisted and does not submit an incomplete order.
+- No connected payment gateway is returned. Nile marks bank transfer and cash on delivery available, but payment confirmation and return flows were not tested.
+- Cart mutations, customer OTP, profile/order history, checkout submission, transfer proof, payment failure/retry, and order verification were not exercised against live data.
+- No live order, payment, proof submission, or OTP was initiated.
+
+Do not interpret unrun merchant-dependent flows as passed.

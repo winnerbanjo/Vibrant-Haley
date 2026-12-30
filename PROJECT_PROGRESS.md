@@ -2,23 +2,39 @@
 
 ## Implemented
 
-- Built a responsive Next.js storefront with shared announcement/header/category navigation/footer and editorial campaign sections.
-- Added shop-all, category, product details, search, wishlist, persistent bag, checkout guidance, account, order-history, about, and contact pages.
-- Added Nile server loaders, store identity protection, 100-item pagination, server fetch revalidation at 30 seconds, a browser-facing route allowlist, and a server-held API key path.
-- Added variant-aware purchase controls, product gallery with zoom and touch navigation, cart operations, wishlist, OTP request/verify and order/profile UI integration points.
-- Added SEO metadata, product structured data, sitemap, robots configuration, loading/error/not-found experiences, and responsive campaign backgrounds.
-- Added initial unit tests for catalogue normalization and store identity.
-- Kept unpublished merchant policy prompts in a separate editable draft.
+- Responsive Next.js storefront with announcement, live category navigation, shared footer, and three campaign slides.
+- Shop-all, category, product, search, wishlist, persistent cart, checkout help, account, orders, about, and contact pages.
+- Nile server loaders with a 30-second revalidation window, pagination, store identity checks, and an allowlisted server proxy.
+- Variant-aware purchase controls, touch/zoom product gallery, search suggestions, customer OTP/profile/order integration points, and cart endpoints.
+- Metadata, sitemap, robots configuration, product structured data, error/loading/not-found states, deployment notes, and editable unpublished policy prompts.
+- Actual merchant logo, product data, category data, and product imagery load from Nile. No product mock data is used.
 
-## Live integration status
+## Live Nile verification
 
-The continuation brief said the Nile key and settings had been supplied, but the attached text has no credential. The project `.env.local` exists and has the correct variable names, but both `NILE_API_KEY` and `NEXT_PUBLIC_NILE_API_KEY` are blank. No Nile request has been authenticated in this session. Merchant name, product/category counts, live product images, store status, shipping, gateway, cart, customer, and payment capabilities therefore remain unverified. There is no local product fallback.
+The publishable key is configured only in `.env.local`, which is gitignored and has restricted local file permissions. The key is not in Git, `.env.example`, or the application bundle.
 
-The proxy checks the incoming browser origin against `NEXT_PUBLIC_SITE_URL`. Its upstream Nile requests are server-side and omit the browser `Origin` header. Direct browser-to-Nile requests would require the local and production origins to be allowed by Nile.
+- `GET /status`: HTTP 200, active storefront
+- `GET /store`: HTTP 200, store URL `vibranthaleyskincare`, merchant name `Vibrant_Haley_Skincare`, NGN currency, logo present
+- `GET /products?page=1&limit=100`: HTTP 200, all 6 published products on 1 page
+- `GET /categories`: HTTP 200, 6 categories
+- Product image checks: 14 unique source URLs responded with HTTP 200
+- Local proxy checks for status, store, products and categories: HTTP 200
 
-## Known merchant-dependent limitations
+Product names and prices returned were Tumeric and Kojic soap (NGN 5,000), Earth creation collagen with probiotics (NGN 48,000), Yc Whitening Gold Caviar Face Wash (NGN 9,000), Tiam B3 Source (NGN 16,500), Frozen detox (NGN 14,000), and EOS shea 24H moisture body lotion pomegranate raspberry (NGN 24,000). Nile reported all six as published, available, and in stock. No variants were returned for these products.
 
-- Checkout remains a contact-assisted handoff because shipping zones and fees were previously absent and could not be rechecked without credentials. No shipping fee is fabricated and no order or payment is initiated.
-- Cart, account OTP, profile, order, payment and proof endpoints are wired to the documented route surface, but cannot be tested against the merchant account without a key. No live OTP or transaction was sent.
-- Hero campaign backgrounds are original editorial environments. Actual products can be layered from Nile responses when the key is configured. The product packaging is not synthesized.
-- Final screenshots with live product photography and a live merchant count cannot be produced until the key is present. The local preview remains available at `http://localhost:3002`.
+The server-side proxy does not forward the browser `Origin` header to Nile, so Nile's allowed-browser-origin list is not used by this architecture. The local proxy checks browser requests against `NEXT_PUBLIC_SITE_URL`. Direct browser-to-Nile requests, if introduced later, require origins to be allowed in Nile.
+
+## Merchant settings and remaining dashboard work
+
+- Store is active and storefront is open.
+- Shipping fee is disabled and Nile currently returns zero delivery zones. Delivery and pickup calculations cannot be completed until the merchant configures the applicable delivery rules.
+- Nile marks bank transfer and cash on delivery available. `connectedGateways` is empty. The API also reports card as payable while returning no connected gateway, so card processing was not treated as verified.
+- Checkout stays WhatsApp-assisted. It does not invent shipping, submit an order, initiate payment, send an OTP, or claim payment success.
+
+## Unverified live mutations
+
+Cart writes, customer OTP, profile/orders, checkout submission, transfer-proof upload, payment callbacks, and failure/retry handling have not been exercised against the live account. The cart endpoints and account/payment UI integration points are implemented, but no customer or financial action was sent during verification. No live order or payment was initiated.
+
+## Preview
+
+The preview remains available at `http://localhost:3002` and was reviewed at desktop and mobile sizes with live products and the merchant logo visible.

@@ -23,7 +23,7 @@ export function normalizeProduct(o: Raw): NileProduct {
   const variants = variantValues.map((value) => { const v=value as Raw;const attributes=Array.isArray(v.attributes)?v.attributes.map((item)=>{const a=item as Raw;const label=text((a.productAttribute as Raw)?.name);const val=text((a.attribute as Raw)?.name);return label&&val?`${label}: ${val}`:val}).filter(Boolean):[];const quantity=Number(v.quantity);return { id:text(v.uuid)||text(v.id), name:text(v.name)||text(v.title)||text(v.label)||attributes.join(", "), price:num(v.discountedPrice??v.price)||undefined, available:v.isAvailable!==false&&v.available!==false&&String(v.status??"").toLowerCase()!=="out of stock"&&(Number.isFinite(quantity)?quantity>0:true), image:text(v.image_url)||text(v.imageUrl) }; }).filter(v=>Boolean(v.id)) as NileVariant[];
   const productStatus=String(o.productStatus??o.status??"").toLowerCase();
   const stock=Number(o.stock??o.inventory);const stockUnavailable=variants.length?variants.every(v=>!v.available):Number.isFinite(stock)&&stock<=0;
-  const available=o.isAvailable===false||o.available===false||["out_of_stock","unavailable","draft","archived"].includes(productStatus)||stockUnavailable?false:true;
+  const available=o.inStock===false||o.isAvailable===false||o.available===false||["out_of_stock","unavailable","draft","archived"].includes(productStatus)||stockUnavailable?false:true;
   return {
     id: text(o.uuid) || text(o.id), slug: text(o.slug) || text(o.uuid) || text(o.id), name: text(o.name) || text(o.title),
     description: text(o.description), price: currentPrice, compareAtPrice: currentPrice < listPrice ? listPrice : num(o.compareAtPrice ?? o.originalPrice) || undefined,

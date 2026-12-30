@@ -19,8 +19,8 @@ NEXT_PUBLIC_SITE_URL=https://vibranthaleyskincare.com
 
 1. Add the merchant key to the host's encrypted production environment.
 2. Build and deploy a preview release. Verify the server returns the expected store identity and inspect live product/category pages without placing orders.
-3. Confirm the Nile account's active status, customer OTP behavior, shipping zones and fees, pickup rules if any, and connected payment gateway modes in the merchant dashboard.
-4. Confirm the production domain with the host and check that the application proxy accepts `https://vibranthaleyskincare.com` via `NEXT_PUBLIC_SITE_URL`. Upstream Nile requests from this app are server-side and omit the browser `Origin` header. If direct browser API access is enabled later, allowlist both production and local origins in Nile.
+3. Before enabling order submission, configure delivery zones and fee rules in Nile. Current live settings have shipping fees disabled and zero zones. Current payment settings mark bank transfer and cash on delivery available, with no connected gateway. The storefront currently directs checkout to WhatsApp until delivery totals can be calculated and the merchant confirms the supported payment handoff.
+4. Confirm the production domain with the host and check that the application proxy accepts `https://vibranthaleyskincare.com` via `NEXT_PUBLIC_SITE_URL`. Upstream Nile requests from this app are server-side and omit the browser `Origin` header, so the current proxy flow does not require Nile browser-origin entries. If direct browser API access is enabled later, allowlist both production and local origins in Nile.
 5. Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` against the release configuration.
 6. Complete sandbox-only payment checks if the Nile merchant account exposes a sandbox. This project has not initiated live transactions.
 7. Review the preview on desktop and mobile, then approve a production deployment. DNS and public deployment remain intentionally untouched.
