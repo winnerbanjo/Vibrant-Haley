@@ -1,0 +1,1 @@
+export default function Loading(){return <main className="section loading-section" aria-busy="true"><p className="eyebrow">VIBRANT HALEY SKINCARE</p><div className="loading-bar"/><div className="loading-grid"><i/><i/><i/><i/></div><span className="sr-only">Loading the collection</span></main>}

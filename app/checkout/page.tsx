@@ -1,0 +1,5 @@
+import type {Metadata} from "next";
+import {getStore} from "@/lib/nile/catalogue";
+import {CheckoutHelp} from "@/components/checkout-help";
+export const metadata:Metadata={title:"Checkout"};
+export default async function CheckoutPage(){const store=await getStore().catch(()=>null);const hasGateway=Boolean(store?.paymentMethods?.connectedGateways?.length);return <main><section className="section checkout-section"><p className="eyebrow">A FEW DETAILS BEFORE WE SEND IT YOUR WAY</p><h1 className="search-title">Your order, <em>with care.</em></h1><div className="checkout-notice"><h2>Let’s confirm delivery details together.</h2><p>Delivery zones and fees aren’t available in the storefront configuration we can verify, so we won’t estimate a total or create an incomplete order. We’ll confirm your address, delivery option, final amount, and available payment method with you.</p><p className="payment-readiness">{hasGateway?"A Nile payment provider is connected. We’ll confirm the applicable method for your order.":"Payment options will be confirmed when you contact us."}</p><CheckoutHelp/></div></section></main>}

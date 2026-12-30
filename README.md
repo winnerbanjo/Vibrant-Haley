@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Vibrant Haley Skincare storefront
 
-## Getting Started
+Responsive Next.js storefront for Vibrant Haley Skincare, configured for the Nile Storefront API. The local preview uses port 3002.
 
-First, run the development server:
+## Local development
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Install dependencies, provide the Nile publishable key in the existing `.env.local`, then run `npm run dev -- --port 3002`.
+
+```dotenv
+NEXT_PUBLIC_NILE_API_URL=https://api.nile.ng/storefront/v1
+NILE_API_KEY=your_nile_publishable_key
+NEXT_PUBLIC_EXPECTED_STORE=vibranthaleyskincare
+NEXT_PUBLIC_SITE_URL=http://localhost:3002
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`NILE_API_KEY` is read on the server and is preferred. `NEXT_PUBLIC_NILE_API_KEY` remains supported for compatibility, though a server-only variable is recommended. Never commit `.env.local`. The existing local configuration currently has blank key values, so no live Nile response has been verified in this workspace. The app does not substitute mock products.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Included
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Editorial home, shop, category, product, search, wishlist, cart, checkout-help, account, orders, about, and contact routes
+- Nile store identity guard and server-side catalogue loaders with 30-second data revalidation and pagination
+- Server-side allowlisted Nile proxy for browser cart and customer operations
+- Persistent anonymous bag state, wishlist, product variants, dynamic metadata, product structured data, sitemap, robots rules, loading, error, and not-found states
+- Editable, unpublished merchant policy prompts in `MERCHANT_POLICY_TEMPLATES.md`
 
-## Learn More
+The checkout page intentionally routes customers to WhatsApp while delivery zones and fee rules remain unverified. It does not create incomplete orders or infer payment success. Account OTP and Nile cart calls are implemented but require the merchant key and live account configuration to validate.
 
-To learn more about Next.js, take a look at the following resources:
+## Checks
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See `TEST_REPORT.md` for what has and has not been verified. See `DEPLOYMENT.md` before production configuration.
