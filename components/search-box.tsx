@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { storefront } from "@/lib/storefront/api";
 
 type Hit = { uuid: string; slug?: string; name: string; imageUrl?: string; discountedPrice?: number; price: number };
 export function SearchBox({ initialQuery = "" }: { initialQuery?: string }) {
@@ -20,7 +21,7 @@ export function SearchBox({ initialQuery = "" }: { initialQuery?: string }) {
     if(value.trim().length<2)return;
     timer.current=setTimeout(async()=>{
       setBusy(true);
-      try{const response=await fetch(`/api/nile/products?search=${encodeURIComponent(value.trim())}&limit=6`,{cache:"no-store"});const body=await response.json();const object=body.responseObject??body;setHits(Array.isArray(object.products)?object.products:[])}
+      try{const object=await storefront<{products?:Hit[]}>(`products?search=${encodeURIComponent(value.trim())}&limit=6`);setHits(Array.isArray(object.products)?object.products:[])}
       catch{setHits([])}finally{setBusy(false)}
     },230);
     return()=>{if(timer.current)clearTimeout(timer.current)};
