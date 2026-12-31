@@ -1,7 +1,4 @@
 import type {Metadata} from "next";
-import {notFound} from "next/navigation";
-import {getCategories,getCategoryProducts} from "@/lib/nile/catalogue";
-import {ProductGrid} from "@/components/product-grid";
-import type {NileCategory,NileProduct} from "@/lib/nile/types";
-export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{const{slug}=await params;const categories=await getCategories().catch(()=>[]);const category=categories.find(c=>c.slug===slug||c.id===slug);return{title:category?.name??"Category"}}
-export default async function CategoryPage({params}:{params:Promise<{slug:string}>}){const{slug}=await params;let error=false;let categories:NileCategory[]=[];try{categories=await getCategories()}catch{error=true}const category=categories.find(c=>c.slug===slug||c.id===slug);if(!category&&!error)notFound();let products:NileProduct[]=[];if(category)try{products=await getCategoryProducts(category.id)}catch{error=true}return <main><section className="section"><p className="eyebrow">THE VIBRANT BEAUTY EDIT</p><div className="section-heading"><h2>{category?.name??"Collection"}</h2><span className="product-price">{products.length} products</span></div><ProductGrid products={products} emptyMessage={error?"This collection is temporarily unavailable. Please contact us for help.":"There are no products in this collection right now."}/></section></main>}
+import {CategoryLiveCatalogue} from "@/components/category-live-catalogue";
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{const{slug}=await params;return{title:slug.replace(/-/g," ")}}
+export default async function CategoryPage({params}:{params:Promise<{slug:string}>}){const{slug}=await params;return <main><CategoryLiveCatalogue slug={slug}/></main>}
