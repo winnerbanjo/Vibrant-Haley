@@ -6,7 +6,7 @@ const getKey = () => process.env.NILE_API_KEY?.trim() || process.env.NEXT_PUBLIC
 function allowed(method: string, path: string[]) {
   const p=path.join("/");
   if(method==="GET") return p==="store"||p==="status"||p==="products"||/^products\/[^/]+$/.test(p)||p==="categories"||/^categories\/[^/]+\/products$/.test(p)||p==="cart"||/^orders\/[^/]+$/.test(p)||p.startsWith("customers/auth/");
-  if(method==="POST") return p==="cart/items"||p==="checkout"||/^checkout\/[^/]+\/payment$/.test(p)||p==="customers/auth/sendOtp"||p==="customers/auth/verifyOtp";
+  if(method==="POST") return p==="cart/items"||p==="checkout"||p==="upload"||/^checkout\/[^/]+\/payment$/.test(p)||p==="customers/auth/sendOtp"||p==="customers/auth/verifyOtp";
   if(method==="PATCH") return p==="cart/items";
   if(method==="DELETE") return p==="cart"||/^cart\/items\/[^/]+$/.test(p);
   if(method==="PUT") return /^checkout\/[^/]+\/proof$/.test(p);
@@ -30,8 +30,11 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
   const url=`${apiBase}/${path.map(encodeURIComponent).join("/")}${new URL(request.url).search}`;
   const headers=new Headers({"x-api-key":key});
   for(const name of ["x-anonymous-cart-id","authorization","idempotency-key"]) { const value=request.headers.get(name); if(value) headers.set(name,value); }
-  if(["POST","PATCH","PUT"].includes(request.method)) headers.set("content-type","application/json");
-  const body=["POST","PATCH","PUT"].includes(request.method)?await request.text():undefined;
+  const isUpload=request.method==="POST"&&path.join("/")==="upload";
+  const requestContentType=request.headers.get("content-type");
+  if(isUpload&&requestContentType)headers.set("content-type",requestContentType);
+  else if(["POST","PATCH","PUT"].includes(request.method))headers.set("content-type","application/json");
+  const body=isUpload?await request.arrayBuffer():["POST","PATCH","PUT"].includes(request.method)?await request.text():undefined;
   try {
     const response=await fetch(url,{method:request.method,headers,body,cache:"no-store"});
     const data=await response.text();

@@ -21,6 +21,7 @@ const DELIVERY_OPTIONS: DeliveryOption[] = [
 ];
 type PaymentChannel = "bankTransfer" | "cashOnDelivery";
 type OrderResult = { id: number | string; amountDue?: number; grandTotal?: number; paymentStatus?: string };
+type UploadResult = { downloadUrl?: string };
 const money=(value:number)=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(value);
 
 export function CheckoutFlow(){
@@ -28,7 +29,8 @@ export function CheckoutFlow(){
   const[store,setStore]=useState<NileStore|null>(null);const[loading,setLoading]=useState(true);const[storeError,setStoreError]=useState("");
   const[deliveryId,setDeliveryId]=useState("");const[payment,setPayment]=useState<PaymentChannel|"">("");
   const[name,setName]=useState("");const[email,setEmail]=useState("");const[phone,setPhone]=useState("+234");const[address,setAddress]=useState("");
-  const[submitting,setSubmitting]=useState(false);const[error,setError]=useState("");const[order,setOrder]=useState<OrderResult|null>(null);const[paymentInfo,setPaymentInfo]=useState<Record<string,unknown>|null>(null);
+  const[submitting,setSubmitting]=useState(false);const[error,setError]=useState("");const[order,setOrder]=useState<OrderResult|null>(null);const[orderCartId,setOrderCartId]=useState<string|null>(null);const[paymentInfo,setPaymentInfo]=useState<Record<string,unknown>|null>(null);
+  const[receiptFile,setReceiptFile]=useState<File|null>(null);const[receiptBusy,setReceiptBusy]=useState(false);const[receiptDone,setReceiptDone]=useState(false);const[receiptError,setReceiptError]=useState("");
   const delivery=DELIVERY_OPTIONS.find(o=>o.id===deliveryId);
   const subtotal=useMemo(()=>cartTotal||items.reduce((sum,item)=>sum+Number(item.price||0)*item.quantity,0),[cartTotal,items]);
   const total=subtotal+(delivery?.fee??0);
@@ -58,7 +60,7 @@ export function CheckoutFlow(){
         subtotalAmount:subtotal,grandTotal:total,paymentChannel:payment,
       };
       const created=await storefront<OrderResult>("checkout",{method:"POST",headers:{"x-anonymous-cart-id":cartId},body:JSON.stringify(payload)});
-      setOrder(created);
+      setOrder(created);setOrderCartId(cartId);
       try{
         const channel=payment==="bankTransfer"?"BANK_TRANSFER":"CASH_ON_DELIVERY";
         const started=await storefront<Record<string,unknown>>(`checkout/${created.id}/payment`,{method:"POST",headers:{"x-anonymous-cart-id":cartId},body:JSON.stringify({orderId:created.id,method:channel})});
@@ -71,7 +73,24 @@ export function CheckoutFlow(){
     finally{setSubmitting(false)}
   }
 
-  if(order)return <section className="checkout-success"><p className="eyebrow">ORDER RECEIVED</p><h2>Thank you, {name.trim().split(/\s+/)[0]||"there"}.</h2><p>Your order number is <strong>#{order.id}</strong>. Total due is <strong>{money(Number(order.amountDue??order.grandTotal??total))}</strong>.</p>{error&&<p className="checkout-error" role="alert">{error}</p>}{payment==="bankTransfer"?<div className="checkout-bank"><h3>Bank transfer details</h3>{bankAccount?<><p><strong>{bankAccount.bankName??bankAccount.label}</strong><br/>Account name: {bankAccount.accName}<br/>Account number: <strong>{bankAccount.accNo}</strong></p>{bankAccount.instructions&&<p>{bankAccount.instructions}</p>}</>:<p>Our team will send the verified bank details with your order confirmation.</p>}<p>Use order #{order.id} as the transfer reference and wait for payment confirmation.</p></div>:<p>Cash on delivery is selected. We’ll contact you to confirm delivery timing.</p>}{paymentInfo&&typeof paymentInfo.message==="string"&&<p>{paymentInfo.message}</p>}<p>You can check payment and order updates from your account after signing in with this email.</p><Link className="button button-outline" href="/orders">View order history</Link><Link className="button button-dark" href="/shop">Continue shopping</Link></section>;
+  async function submitReceipt(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();setReceiptError("");
+    if(!order){setReceiptError("Your order could not be found. Please contact the store before sending a receipt.");return}
+    if(!receiptFile){setReceiptError("Choose a transfer receipt first.");return}
+    if(!["image/jpeg","image/png","application/pdf"].includes(receiptFile.type)){setReceiptError("Upload a JPG, PNG, or PDF receipt.");return}
+    if(receiptFile.size>8*1024*1024){setReceiptError("The receipt must be 8 MB or smaller.");return}
+    setReceiptBusy(true);
+    try{
+      const form=new FormData();form.append("file",receiptFile);
+      const uploaded=await storefront<UploadResult>("upload",{method:"POST",body:form});
+      if(!uploaded.downloadUrl)throw new Error("Nile did not return a receipt link. Please try again or contact the store.");
+      await storefront(`checkout/${order.id}/proof`,{method:"PUT",headers:orderCartId?{"x-anonymous-cart-id":orderCartId}:{},body:JSON.stringify({proofUrl:uploaded.downloadUrl})});
+      setReceiptDone(true);setReceiptFile(null);
+    }catch(e){setReceiptError(e instanceof Error?e.message:"We couldn’t send your receipt. Please try again.")}
+    finally{setReceiptBusy(false)}
+  }
+
+  if(order)return <section className="checkout-success"><p className="eyebrow">ORDER CONFIRMED</p><h2>Thank you, {name.trim().split(/\s+/)[0]||"there"}.</h2><p className="order-success-message">Your order has been placed successfully. Your order number is <strong>#{order.id}</strong>.</p><p>Total due is <strong>{money(Number(order.amountDue??order.grandTotal??total))}</strong>.</p>{error&&<p className="checkout-error" role="alert">{error}</p>}{payment==="bankTransfer"?<div className="checkout-bank"><h3>Bank transfer next steps</h3>{bankAccount?<><p><strong>{bankAccount.bankName??bankAccount.label}</strong><br/>Account name: {bankAccount.accName}<br/>Account number: <strong>{bankAccount.accNo}</strong></p>{bankAccount.instructions&&<p>{bankAccount.instructions}</p>}</>:<p>Our team will send you verified bank details. Please wait for those details before transferring.</p>}<p>Use order #{order.id} as the transfer reference. Payment stays pending until the store verifies it.</p>{receiptDone?<p className="receipt-success" role="status">Receipt received for order #{order.id}. The store will verify the transfer and update your order.</p>:<form className="receipt-upload" onSubmit={submitReceipt}><label htmlFor="transfer-receipt">Upload transfer receipt</label><input id="transfer-receipt" type="file" accept="image/jpeg,image/png,application/pdf" onChange={e=>{setReceiptFile(e.target.files?.[0]??null);setReceiptError("")}}/><small>JPG, PNG, or PDF · up to 8 MB. Upload after you have transferred using the verified bank details.</small>{receiptError&&<p className="checkout-error" role="alert">{receiptError}</p>}<button className="button button-dark" disabled={receiptBusy||!receiptFile}>{receiptBusy?"Sending receipt…":"Send receipt for verification"}</button></form>}</div>:<div className="checkout-bank"><h3>Cash on delivery</h3><p>Your order is confirmed. We’ll contact you to confirm delivery timing and payment on delivery.</p></div>}{paymentInfo&&typeof paymentInfo.message==="string"&&<p>{paymentInfo.message}</p>}<p className="receipt-success" role="status">A confirmation is shown here. You can also check payment and order updates from your account using this email.</p><Link className="button button-outline" href="/orders">View order history</Link><Link className="button button-dark" href="/shop">Continue shopping</Link></section>;
 
   return <div className="checkout-layout">
     <form className="checkout-form" onSubmit={submit}>
