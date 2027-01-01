@@ -1,0 +1,83 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { getStore } from "@/lib/nile/catalogue";
+import type { NileStore } from "@/lib/nile/types";
+import { useCart } from "@/lib/storefront/cart-store";
+import { storefront } from "@/lib/storefront/api";
+
+type DeliveryOption = { id: string; name: string; label: string; fee: number; note: string; pickup?: boolean };
+// Nile Storefront API v1 does not return the merchant's manual zones yet.
+// These values are synced with the live Nile dashboard Shipping settings.
+const DELIVERY_OPTIONS: DeliveryOption[] = [
+  { id: "ikorodu-home", name: "ikorodu {home delivery}", label: "Ikorodu home delivery", fee: 2500, note: "Within 24 hours" },
+  { id: "ikorodu-roadside", name: "ikorodu {roadside}", label: "Ikorodu roadside handoff", fee: 1000, note: "Within 24 hours" },
+  { id: "ikorodu-pickup", name: "pickup at ikorodu garage", label: "Pickup at Ikorodu Garage", fee: 500, note: "We’ll notify you when the order is ready for pickup", pickup: true },
+];
+type PaymentChannel = "bankTransfer" | "cashOnDelivery";
+type OrderResult = { id: number | string; amountDue?: number; grandTotal?: number; paymentStatus?: string };
+const money=(value:number)=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(value);
+
+export function CheckoutFlow(){
+  const items=useCart(s=>s.items);const cartTotal=useCart(s=>s.total);const cartId=useCart(s=>s.cartId);const cartBusy=useCart(s=>s.busy);const cartError=useCart(s=>s.error);const refresh=useCart(s=>s.refresh);const clearCart=useCart(s=>s.clear);
+  const[store,setStore]=useState<NileStore|null>(null);const[loading,setLoading]=useState(true);const[storeError,setStoreError]=useState("");
+  const[deliveryId,setDeliveryId]=useState("");const[payment,setPayment]=useState<PaymentChannel|"">("");
+  const[name,setName]=useState("");const[email,setEmail]=useState("");const[phone,setPhone]=useState("+234");const[address,setAddress]=useState("");
+  const[submitting,setSubmitting]=useState(false);const[error,setError]=useState("");const[order,setOrder]=useState<OrderResult|null>(null);const[paymentInfo,setPaymentInfo]=useState<Record<string,unknown>|null>(null);
+  const delivery=DELIVERY_OPTIONS.find(o=>o.id===deliveryId);
+  const subtotal=useMemo(()=>cartTotal||items.reduce((sum,item)=>sum+Number(item.price||0)*item.quantity,0),[cartTotal,items]);
+  const total=subtotal+(delivery?.fee??0);
+  const methods=store?.paymentMethods;
+  const bankEnabled=Boolean(methods?.bankTransfer??methods?.payable?.bankTransfer);
+  const codEnabled=Boolean(methods?.paymentOnDelivery??methods?.payable?.cashOnDelivery);
+  const bankAccount=methods?.bankTransferAccounts?.[0];
+
+  useEffect(()=>{let active=true;void Promise.all([refresh(),getStore()]).then(([,value])=>{if(active){setStore(value);setStoreError("")}}).catch(()=>{if(active)setStoreError("We couldn’t verify the live store payment settings. Please contact us before placing an order.")}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[refresh]);
+
+  async function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();setError("");
+    if(!items.length){setError("Your bag is empty. Add a product before checkout.");return}
+    if(!cartId){setError("Your bag is still loading. Please wait and try again.");return}
+    if(!delivery){setError("Choose a delivery option so we can calculate the correct total.");return}
+    if(!payment){setError("Choose bank transfer or cash on delivery.");return}
+    if(!delivery.pickup&&!address.trim()){setError("Enter the full delivery address for the selected Ikorodu delivery option.");return}
+    if(!store){setError(storeError||"Live store settings are unavailable. Please try again shortly.");return}
+    setSubmitting(true);
+    try{
+      const fullPhone=phone.trim().startsWith("+")?phone.trim():`+234${phone.trim().replace(/^0/,"")}`;
+      const payload={
+        customerFullName:name.trim(),customerEmail:email.trim(),customerPhone:fullPhone,
+        customerCity:"Ikorodu",customerState:"Lagos",customerCountry:"NG",cartId,currency:"NGN",salesChannel:"Headless",
+        items:items.map(item=>({productId:item.productId,productName:item.product?.name??"Vibrant Haley product",productPrice:Number(item.price),quantity:item.quantity,productImage:item.product?.imageUrl??item.product?.images?.[0]??"",variantName:item.variant?.name??""})),
+        shippingFee:delivery.fee,shippingAddress:delivery.pickup?"Pickup at Ikorodu Garage":address.trim(),shippingZoneName:delivery.name,
+        subtotalAmount:subtotal,grandTotal:total,paymentChannel:payment,
+      };
+      const created=await storefront<OrderResult>("checkout",{method:"POST",headers:{"x-anonymous-cart-id":cartId},body:JSON.stringify(payload)});
+      setOrder(created);
+      try{
+        const channel=payment==="bankTransfer"?"BANK_TRANSFER":"CASH_ON_DELIVERY";
+        const started=await storefront<Record<string,unknown>>(`checkout/${created.id}/payment`,{method:"POST",headers:{"x-anonymous-cart-id":cartId},body:JSON.stringify({orderId:created.id,method:channel})});
+        setPaymentInfo(started);
+        const authUrl=typeof started.authorizationUrl==="string"?started.authorizationUrl:typeof started.paymentLink==="string"?started.paymentLink:"";
+        if(authUrl)window.location.assign(authUrl);
+      }catch(paymentError){setError(`Order ${created.id} was created, but Nile could not confirm the selected payment method. Please contact us before retrying. ${paymentError instanceof Error?paymentError.message:""}`)}
+      await clearCart();
+    }catch(e){setError(e instanceof Error?e.message:"We couldn’t create your order. Your bag is still saved so you can try again.")}
+    finally{setSubmitting(false)}
+  }
+
+  if(order)return <section className="checkout-success"><p className="eyebrow">ORDER RECEIVED</p><h2>Thank you, {name.trim().split(/\s+/)[0]||"there"}.</h2><p>Your order number is <strong>#{order.id}</strong>. Total due is <strong>{money(Number(order.amountDue??order.grandTotal??total))}</strong>.</p>{payment==="bankTransfer"?<div className="checkout-bank"><h3>Bank transfer details</h3>{bankAccount?<><p><strong>{bankAccount.bankName??bankAccount.label}</strong><br/>Account name: {bankAccount.accName}<br/>Account number: <strong>{bankAccount.accNo}</strong></p>{bankAccount.instructions&&<p>{bankAccount.instructions}</p>}</>:<p>Our team will send the verified bank details with your order confirmation.</p>}<p>Use order #{order.id} as the transfer reference and wait for payment confirmation.</p></div>:<p>Cash on delivery is selected. We’ll contact you to confirm delivery timing.</p>}{paymentInfo&&typeof paymentInfo.message==="string"&&<p>{paymentInfo.message}</p>}<Link className="button button-dark" href="/shop">Continue shopping</Link></section>;
+
+  return <div className="checkout-layout">
+    <form className="checkout-form" onSubmit={submit}>
+      <section className="checkout-card"><p className="eyebrow">CONTACT</p><label>Full name<input required autoComplete="name" value={name} onChange={e=>setName(e.target.value)} placeholder="Your full name"/></label><label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Phone number<input required type="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+234 800 000 0000"/></label></section>
+      <section className="checkout-card"><p className="eyebrow">DELIVERY OPTION</p><p className="checkout-scope-note">The current live Nile zones cover Ikorodu and pickup at Ikorodu Garage. For addresses outside these options, contact us before ordering.</p><div className="delivery-options">{DELIVERY_OPTIONS.map(option=><label className={`delivery-option ${deliveryId===option.id?"selected":""}`} key={option.id}><input type="radio" name="delivery" value={option.id} checked={deliveryId===option.id} onChange={()=>setDeliveryId(option.id)}/><span><strong>{option.label}</strong><small>{option.note}</small></span><b>{money(option.fee)}</b></label>)}</div>{delivery&&!delivery.pickup&&<label>Full delivery address<textarea required autoComplete="street-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="House number, street, area, Ikorodu, Lagos" rows={3}/></label>}{delivery?.pickup&&<p className="pickup-note">Pickup point: Ikorodu Garage, Lagos. Your phone number is required so we can notify you when the order is ready.</p>}</section>
+      <section className="checkout-card"><p className="eyebrow">PAYMENT</p>{loading?<p>Checking live payment methods…</p>:storeError?<p role="alert">{storeError}</p>:<div className="payment-options">{bankEnabled&&<label className={payment==="bankTransfer"?"selected":""}><input type="radio" name="payment" checked={payment==="bankTransfer"} onChange={()=>setPayment("bankTransfer")}/><span><strong>Bank transfer</strong><small>Transfer to the account shown after your order is created.</small></span></label>}{codEnabled&&<label className={payment==="cashOnDelivery"?"selected":""}><input type="radio" name="payment" checked={payment==="cashOnDelivery"} onChange={()=>setPayment("cashOnDelivery")}/><span><strong>Cash on delivery</strong><small>Pay when your order is delivered.</small></span></label>}{!bankEnabled&&!codEnabled&&<p>No payment methods are currently enabled. Please contact the store.</p>}</div>}</section>
+      {cartError&&<p className="checkout-error" role="alert">{cartError}</p>}{error&&<p className="checkout-error" role="alert">{error}</p>}
+      <button className="button button-dark checkout-submit" disabled={loading||cartBusy||submitting||!items.length||!delivery||!payment||Boolean(storeError)}>{submitting?"Creating your order…":"Place order"}</button>
+      <p className="checkout-safe-note">Your total is calculated from the live Nile cart and the selected delivery fee. Nile rechecks product prices and stock when you place your order.</p>
+    </form>
+    <aside className="checkout-summary"><p className="eyebrow">ORDER SUMMARY</p>{items.length?items.map(item=><div className="checkout-line" key={`${item.productId}-${item.variantID??"base"}`}><div><strong>{item.product?.name??"Product"}</strong><small>Qty {item.quantity}{item.variant?.name?` · ${item.variant.name}`:""}</small></div><b>{money(Number(item.price||0)*item.quantity)}</b></div>):<p>Your bag is empty. <Link href="/shop">Shop products</Link></p>}<div className="checkout-total-line"><span>Subtotal</span><strong>{money(subtotal)}</strong></div><div className="checkout-total-line"><span>Delivery</span><strong>{delivery?money(delivery.fee):"Choose an option"}</strong></div><div className="checkout-grand-total"><span>Total</span><strong>{money(total)}</strong></div>{delivery&&<p className="checkout-delivery-summary">{delivery.label} · {delivery.note}</p>}</aside>
+  </div>;
+}

@@ -34,5 +34,6 @@ export type NileStore = {
     creditCard?: boolean;
     paymentOnDelivery?: boolean;
     payable?: { card?: boolean; bankTransfer?: boolean; cashOnDelivery?: boolean; [method: string]: boolean | undefined };
+    bankTransferAccounts?: Array<{ bankName?: string; accName?: string; accNo?: string; label?: string; instructions?: string | null }>;
   };
 };
