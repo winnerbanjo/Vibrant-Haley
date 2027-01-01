@@ -7,13 +7,17 @@ import type { NileStore } from "@/lib/nile/types";
 import { useCart } from "@/lib/storefront/cart-store";
 import { storefront } from "@/lib/storefront/api";
 
-type DeliveryOption = { id: string; name: string; label: string; fee: number; note: string; pickup?: boolean };
+type DeliveryOption = { id: string; name: string; label: string; fee: number; note: string; city: string; state: string; pickup?: boolean };
 // Nile Storefront API v1 does not return the merchant's manual zones yet.
 // These storefront-managed options need to be kept in sync with operations.
 const DELIVERY_OPTIONS: DeliveryOption[] = [
-  { id: "ikorodu-home", name: "ikorodu {home delivery}", label: "Ikorodu home delivery", fee: 2500, note: "Within 24 hours" },
-  { id: "ikorodu-roadside", name: "ikorodu {roadside}", label: "Ikorodu roadside handoff", fee: 1000, note: "Within 24 hours" },
-  { id: "ikorodu-pickup", name: "pickup at ikorodu garage", label: "Pickup at Ikorodu Garage", fee: 500, note: "We’ll notify you when the order is ready for pickup", pickup: true },
+  { id: "ikorodu-home", name: "ikorodu {home delivery}", label: "Ikorodu home delivery", fee: 2500, note: "Within 24 hours", city: "Ikorodu", state: "Lagos" },
+  { id: "ikorodu-roadside", name: "ikorodu {roadside}", label: "Ikorodu roadside handoff", fee: 1000, note: "Within 24 hours", city: "Ikorodu", state: "Lagos" },
+  { id: "ikorodu-pickup", name: "pickup at ikorodu garage", label: "Pickup at Ikorodu Garage", fee: 500, note: "We’ll notify you when the order is ready for pickup", city: "Ikorodu", state: "Lagos", pickup: true },
+  { id: "test-lagos-mainland", name: "TEST ONLY — Lagos Mainland", label: "TEST ONLY — Lagos Mainland", fee: 2500, note: "1–2 business days", city: "Lagos", state: "Lagos" },
+  { id: "test-lagos-island", name: "TEST ONLY — Lagos Island & Lekki", label: "TEST ONLY — Lagos Island & Lekki", fee: 3500, note: "1–2 business days", city: "Lagos", state: "Lagos" },
+  { id: "test-abuja-city", name: "TEST ONLY — Abuja City", label: "TEST ONLY — Abuja City", fee: 5000, note: "2–3 business days", city: "Abuja", state: "FCT - Abuja" },
+  { id: "test-abuja-outskirts", name: "TEST ONLY — Abuja outskirts", label: "TEST ONLY — Abuja outskirts", fee: 6500, note: "3–5 business days", city: "Abuja", state: "FCT - Abuja" },
 ];
 type PaymentChannel = "bankTransfer" | "cashOnDelivery";
 type OrderResult = { id: number | string; amountDue?: number; grandTotal?: number; paymentStatus?: string };
@@ -48,7 +52,7 @@ export function CheckoutFlow(){
       const fullPhone=phone.trim().startsWith("+")?phone.trim():`+234${phone.trim().replace(/^0/,"")}`;
       const payload={
         customerFullName:name.trim(),customerEmail:email.trim(),customerPhone:fullPhone,
-        customerCity:"Ikorodu",customerState:"Lagos",customerCountry:"NG",cartId,currency:"NGN",salesChannel:"Headless",
+        customerCity:delivery.city,customerState:delivery.state,customerCountry:"NG",cartId,currency:"NGN",salesChannel:"Headless",
         items:items.map(item=>({productId:item.productId,productName:item.product?.name??"Vibrant Haley product",productPrice:Number(item.price),quantity:item.quantity,productImage:item.product?.imageUrl??item.product?.images?.[0]??"",variantName:item.variant?.name??""})),
         shippingFee:delivery.fee,shippingAddress:delivery.pickup?"Pickup at Ikorodu Garage":address.trim(),shippingZoneName:delivery.name,
         subtotalAmount:subtotal,grandTotal:total,paymentChannel:payment,
@@ -72,7 +76,7 @@ export function CheckoutFlow(){
   return <div className="checkout-layout">
     <form className="checkout-form" onSubmit={submit}>
       <section className="checkout-card"><p className="eyebrow">CONTACT</p><label>Full name<input required autoComplete="name" value={name} onChange={e=>setName(e.target.value)} placeholder="Your full name"/></label><label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Phone number<input required type="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+234 800 000 0000"/></label></section>
-      <section className="checkout-card"><p className="eyebrow">DELIVERY OPTION</p><p className="checkout-scope-note">These Ikorodu delivery and pickup options are arranged by the store. Delivery outside Ikorodu is not available through online checkout yet. For another location, contact us before ordering.</p><div className="delivery-options">{DELIVERY_OPTIONS.map(option=><label className={`delivery-option ${deliveryId===option.id?"selected":""}`} key={option.id}><input type="radio" name="delivery" value={option.id} checked={deliveryId===option.id} onChange={()=>setDeliveryId(option.id)}/><span><strong>{option.label}</strong><small>{option.note}</small></span><b>{money(option.fee)}</b></label>)}</div>{delivery&&!delivery.pickup&&<label>Full delivery address<textarea required autoComplete="street-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="House number, street, area, Ikorodu, Lagos" rows={3}/></label>}{delivery?.pickup&&<p className="pickup-note">Pickup point: Ikorodu Garage, Lagos. Your phone number is required so we can notify you when the order is ready.</p>}</section>
+      <section className="checkout-card"><p className="eyebrow">DELIVERY OPTION</p><p className="checkout-scope-note">Ikorodu delivery and pickup are store-arranged. Lagos and Abuja options marked TEST ONLY are sample manual rates for checkout testing and should be replaced with confirmed rates before taking real orders.</p><div className="delivery-options">{DELIVERY_OPTIONS.map(option=><label className={`delivery-option ${deliveryId===option.id?"selected":""}`} key={option.id}><input type="radio" name="delivery" value={option.id} checked={deliveryId===option.id} onChange={()=>setDeliveryId(option.id)}/><span><strong>{option.label}</strong><small>{option.note}</small></span><b>{money(option.fee)}</b></label>)}</div>{delivery&&!delivery.pickup&&<label>Full delivery address<textarea required autoComplete="street-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder={`House number, street, area, ${delivery.city}, ${delivery.state}`} rows={3}/></label>}{delivery?.pickup&&<p className="pickup-note">Pickup point: Ikorodu Garage, Lagos. Your phone number is required so we can notify you when the order is ready.</p>}</section>
       <section className="checkout-card"><p className="eyebrow">PAYMENT</p>{loading?<p>Checking live payment methods…</p>:storeError?<p role="alert">{storeError}</p>:<div className="payment-options">{bankEnabled&&<label className={payment==="bankTransfer"?"selected":""}><input type="radio" name="payment" checked={payment==="bankTransfer"} onChange={()=>setPayment("bankTransfer")}/><span><strong>Bank transfer</strong><small>Transfer to the account shown after your order is created.</small></span></label>}{codEnabled&&<label className={payment==="cashOnDelivery"?"selected":""}><input type="radio" name="payment" checked={payment==="cashOnDelivery"} onChange={()=>setPayment("cashOnDelivery")}/><span><strong>Cash on delivery</strong><small>Pay when your order is delivered.</small></span></label>}{!bankEnabled&&!codEnabled&&<p>No payment methods are currently enabled. Please contact the store.</p>}</div>}</section>
       {cartError&&<p className="checkout-error" role="alert">{cartError}</p>}{error&&<p className="checkout-error" role="alert">{error}</p>}
       <button className="button button-dark checkout-submit" disabled={loading||cartBusy||submitting||!items.length||!delivery||!payment||Boolean(storeError)}>{submitting?"Creating your order…":"Place order"}</button>
